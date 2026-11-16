@@ -38,6 +38,28 @@ The project uses `uv` for dependency and virtual-environment management.
 uv sync --python 3.12
 ```
 
+### External dependencies
+
+The 3D structure generator also needs tools outside the Python environment:
+
+| Tool | Needed for | Notes |
+|---|---|---|
+| [Neper](https://neper.info) | 3D generation (`src/lamella`), visualization | must be on `PATH`; tested with 4.10.2 built from source |
+| Feret tools (`src/lamella/cpp/`) | 3D generation | prebuilt Linux x86-64 binaries (glibc 2.38+); rebuild otherwise |
+| [voro++](https://github.com/chr1shr/voro) | rebuilding the Feret tools only | not needed at runtime |
+| POV-Ray | rendering images | optional |
+
+Sectioning (`neural_stereology.sections`) needs none of them.
+
+If the prebuilt Feret binaries do not run on your system, install voro++ and rebuild them:
+
+```bash
+make -C src/lamella/cpp                          # voro++ installed under /usr/local
+make -C src/lamella/cpp VORO_PREFIX=/opt/voro++  # custom prefix
+```
+
+The test suite checks that a fresh build reproduces the committed binaries (skipped without voro++).
+
 ## Development Checks
 
 Install the development tools and enable the local pre-commit hooks:
@@ -102,19 +124,19 @@ Example:
 neper -V src/lamella/data/2scale.tess -print img
 ```
 
-For image rendering, `povray` may be required as a system dependency.
+For image rendering, POV-Ray is required.
 
 A helper script is also available:
 
 ```bash
-python scripts/visualize_tess.py --tess src/lamella/data/2scale.tess --output-stem src/lamella/visualization/2scale
+uv run python scripts/visualize_tess.py --tess src/lamella/data/2scale.tess --output-stem src/lamella/visualization/2scale
 ```
 
 The helper can also color the final multiscale tessellation by the simulated twinning propensity
 stored in `src/lamella/data/results.json`:
 
 ```bash
-python scripts/visualize_tess.py \
+uv run python scripts/visualize_tess.py \
   --tess src/lamella/data/2scale.tess \
   --output-stem src/lamella/visualization/2scale-propensity \
   --color-by propensity

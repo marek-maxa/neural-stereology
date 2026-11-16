@@ -1,4 +1,4 @@
-#include </home/oleksandr/Documents/voro/src/voro++.cc>
+#include <voro++.hh>
 #include <random>
 #include <iomanip>
 #include <iostream>

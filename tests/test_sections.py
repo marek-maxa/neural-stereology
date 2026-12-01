@@ -4,6 +4,7 @@ from pathlib import Path
 import matplotlib.image as mpimg
 import numpy as np
 import pytest
+from tess_helpers import l_and_box_text, prism_text
 
 from neural_stereology.sections.generator import (
     SectionGeometryError,
@@ -24,51 +25,10 @@ REAL_TESSELLATION = (
 )
 
 
-def _tess_text(cell_count, vertices, faces, polyhedra, orientations=None):
-    """Build a minimal Neper .tess text from vertex/face/polyhedron lists."""
-    lines = ["***tess", " **format", "   3.5", " **general", "   3 standard"]
-    lines += [" **cell", f"  {cell_count}", "  *crysym", "   cubic"]
-    if orientations:
-        lines += ["  *ori", "   euler-bunge:passive"]
-        lines += [f"   {a} {b} {c}" for a, b, c in orientations]
-    lines += [" **vertex", f"  {len(vertices)}"]
-    lines += [
-        f"   {index} {x} {y} {z} 0" for index, (x, y, z) in enumerate(vertices, 1)
-    ]
-    lines += [" **face", f"  {len(faces)}"]
-    for index, vertex_ids in enumerate(faces, 1):
-        ids = " ".join(map(str, vertex_ids))
-        lines += [
-            f"   {index} {len(vertex_ids)} {ids}",
-            f"     {len(vertex_ids)} {ids}",  # edge ids (unused by the reader)
-            "     0 0 0 1",
-            "     0 -1 0 0 0",
-        ]
-    lines += [" **polyhedron", f"  {len(polyhedra)}"]
-    for index, face_ids in enumerate(polyhedra, 1):
-        lines.append(f"   {index} {len(face_ids)} {' '.join(map(str, face_ids))}")
-    lines.append("***end")
-    return "\n".join(lines) + "\n"
-
-
-def _prism_text(footprint, orientation):
-    """Right prism over a polygon in the xy-plane, extruded over z in [0, 1]."""
-    count = len(footprint)
-    vertices = [(x, y, 0) for x, y in footprint] + [(x, y, 1) for x, y in footprint]
-    bottom = tuple(range(1, count + 1))
-    top = tuple(range(count + 1, 2 * count + 1))
-    sides = [
-        (index + 1, (index + 1) % count + 1, (index + 1) % count + 1 + count, index + 1 + count)
-        for index in range(count)
-    ]
-    faces = [bottom, top, *sides]
-    return _tess_text(1, vertices, faces, [tuple(range(1, len(faces) + 1))], [orientation])
-
-
 @pytest.fixture
 def cube_tessellation(tmp_path):
     path = tmp_path / "cube.tess"
-    path.write_text(_prism_text([(0, 0), (1, 0), (1, 1), (0, 1)], (0.1, 0.2, 0.3)))
+    path.write_text(prism_text([(0, 0), (1, 0), (1, 1), (0, 1)], (0.1, 0.2, 0.3)))
     return path
 
 
@@ -77,22 +37,15 @@ def l_prism_tessellation(tmp_path):
     """Non-convex cell: unit square footprint with the (0.5,1)x(0.5,1) corner removed."""
     path = tmp_path / "l_prism.tess"
     footprint = [(0, 0), (1, 0), (1, 0.5), (0.5, 0.5), (0.5, 1), (0, 1)]
-    path.write_text(_prism_text(footprint, (0.4, 0.5, 0.6)))
+    path.write_text(prism_text(footprint, (0.4, 0.5, 0.6)))
     return path
 
 
 @pytest.fixture
 def l_and_box_tessellation(tmp_path):
     """Two cells tiling the unit cube: the L prism plus the box filling its notch."""
-    footprint = [(0, 0), (1, 0), (1, 0.5), (0.5, 0.5), (0.5, 1), (0, 1)]
-    vertices = [(x, y, 0) for x, y in footprint] + [(x, y, 1) for x, y in footprint]
-    vertices += [(1, 1, 0), (1, 1, 1)]  # 13, 14
-    l_sides = [(1, 2, 8, 7), (2, 3, 9, 8), (3, 4, 10, 9), (4, 5, 11, 10), (5, 6, 12, 11), (6, 1, 7, 12)]
-    faces = [tuple(range(1, 7)), tuple(range(7, 13)), *l_sides]  # 1..8
-    faces += [(3, 13, 5, 4), (9, 14, 11, 10), (3, 13, 14, 9), (13, 5, 11, 14)]  # 9..12
-    polyhedra = [tuple(range(1, 9)), (9, 10, 11, 12, 5, 6)]
     path = tmp_path / "l_and_box.tess"
-    path.write_text(_tess_text(2, vertices, faces, polyhedra, [(0.4, 0.5, 0.6), (0.7, 0.8, 0.9)]))
+    path.write_text(l_and_box_text())
     return path
 
 

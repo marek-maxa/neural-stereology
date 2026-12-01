@@ -185,6 +185,24 @@ section = compute_section(tessellation, axis="x", position=0.37, resolution=256)
 section.cell_ids, section.parent_cell_ids, section.orientations  # numpy arrays
 ```
 
+## EBSD Maps
+
+`neural_stereology.ebsd` reads EDAX/TSL `.ang` files (hexagonal scans are resampled onto a square
+grid by nearest neighbor) and colors orientation maps with the TSL inverse pole figure key for cubic
+symmetry, using [orix](https://orix.readthedocs.io). Real scans and synthetic sections share one
+representation: Bunge Euler angles in radians per pixel.
+
+```python
+from neural_stereology.ebsd import read_ang, ipf_rgb
+
+ebsd_map = read_ang("scan.ang")
+rgb = ipf_rgb(ebsd_map.euler, direction=(0, 1, 0))  # IPF along sample Y
+```
+
+Synthetic sections can be "measured" like a real scan: `virtual_scan(section, step,
+orientation_noise_deg=...)` samples the section on a hexagonal grid, optionally adds isotropic
+orientation noise, and resamples to a square grid with the same nearest-neighbor step as `read_ang`.
+
 ## Notes
 
 - the repository is at an early stage

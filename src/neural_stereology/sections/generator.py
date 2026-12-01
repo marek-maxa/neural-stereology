@@ -109,6 +109,32 @@ def _rasterize(
     return cell_ids, parent_ids
 
 
+def label_points(
+    polygons: list[SectionPolygon], points: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Cell and parent-cell id of the polygon containing each ``(u, v)`` point.
+
+    Points outside every polygon get id 0.  Used for measurement grids that are
+    not the square pixel raster (e.g. virtual hexagonal EBSD scans).
+    """
+    points = np.asarray(points, dtype=float)
+    cell_ids = np.zeros(len(points), dtype=np.int32)
+    parent_ids = np.zeros_like(cell_ids)
+    for polygon in polygons:
+        low, high = polygon.points.min(axis=0), polygon.points.max(axis=0)
+        candidates = np.flatnonzero(
+            np.all((points >= low) & (points <= high), axis=1)
+        )
+        if candidates.size == 0:
+            continue
+        inside = MatplotlibPath(polygon.points).contains_points(
+            points[candidates], radius=1e-12
+        )
+        cell_ids[candidates[inside]] = polygon.cell_id
+        parent_ids[candidates[inside]] = polygon.parent_cell_id
+    return cell_ids, parent_ids
+
+
 def _polygon_area(points: np.ndarray) -> float:
     u, v = points[:, 0], points[:, 1]
     return 0.5 * abs(float(np.dot(u, np.roll(v, -1)) - np.dot(v, np.roll(u, -1))))

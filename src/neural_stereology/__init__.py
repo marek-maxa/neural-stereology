@@ -2,4 +2,5 @@
 
 Subpackages:
     sections  -- exact planar sections of 3D Neper tessellations
+    ebsd      -- orientation maps, IPF coloring, EDAX/TSL .ang reading
 """

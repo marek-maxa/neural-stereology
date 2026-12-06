@@ -29,7 +29,6 @@ import shutil
 import math
 import signal
 import time
-import copy
 from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
@@ -38,6 +37,23 @@ from crystals import Crystal
 from core.crystal import lattice_vec, B19p_B2_lattice_correspondence, def_gradient_stressfree, niti_twinning
 from core.crystal import get_twinningdata, eu2mat
 import pickle
+
+# --- Interface to Neper's lamellar morphology (not part of the original code) ---
+# Segments thinner than this (model length units) are not passed to Neper as
+# separate lamellae; their width is merged into the neighbouring segment.
+MIN_NEPER_SEGMENT_WIDTH = 0.001
+# Neper's relative tolerance on the last lamella (argument ``reps`` of
+# ``lamellar(...)``, default 1e-2): after adding a lamella of width w, Neper
+# stops as soon as the remaining length of the cell is below reps * w, and the
+# last lamella absorbs the rest.  It is passed to Neper explicitly so that the
+# merging rule in ``merge_thin_segments`` always uses the value Neper uses.
+NEPER_LAMELLA_REPS = 0.01
+# A remainder is kept as its own segment only if it exceeds the tolerance above
+# by this factor.  The cell extent seen by Neper differs from ours by rounding
+# of the Feret output (about 1e-6), so a remainder close to the tolerance could
+# be created or absorbed unpredictably.
+NEPER_REPS_SAFETY_FACTOR = 2.0
+
 
 def setup_logger(log_file=None, level=logging.INFO):
     """
@@ -145,84 +161,6 @@ def summarize_subprocess_failure(error, tool_name):
         summary += f". Last output: {hint}"
 
     return summary, combined_lines[-10:]
-
-
-def _load_multiscale_cell_specs(data_dir):
-    """
-    Load lamellar segment widths together with their per-cell orientation files.
-    """
-    specs = []
-    lam_wid_path = os.path.join(data_dir, "lam_wid")
-    with open(lam_wid_path, "r", encoding="utf-8") as file_handle:
-        for line_number, raw_line in enumerate(file_handle, start=1):
-            line = raw_line.strip()
-            if not line:
-                continue
-
-            parts = line.split(maxsplit=1)
-            mid = parts[0]
-            widths = [float(value) for value in parts[1].split(":")] if len(parts) > 1 else []
-
-            cell_path = os.path.join(data_dir, f"cell{line_number}")
-            with open(cell_path, "r", encoding="utf-8") as cell_handle:
-                orientations = [row.strip() for row in cell_handle if row.strip()]
-
-            if len(widths) != len(orientations):
-                raise RuntimeError(
-                    f"Inconsistent lamellar Neper inputs for cell {line_number}: "
-                    f"{len(widths)} widths but {len(orientations)} orientations."
-                )
-
-            specs.append(
-                {
-                    "mid": mid,
-                    "widths": widths,
-                    "orientations": orientations,
-                }
-            )
-
-    return specs
-
-
-def _write_multiscale_cell_specs(data_dir, specs):
-    """
-    Persist multiscale cell specifications back to lam_wid and cell* files.
-    """
-    lam_wid_path = os.path.join(data_dir, "lam_wid")
-    with open(lam_wid_path, "w", encoding="utf-8") as file_handle:
-        for index, spec in enumerate(specs, start=1):
-            file_handle.write(
-                f"{spec['mid']} " + ":".join(str(width) for width in spec["widths"]) + "\n"
-            )
-
-            cell_path = os.path.join(data_dir, f"cell{index}")
-            with open(cell_path, "w", encoding="utf-8") as cell_handle:
-                for orientation in spec["orientations"]:
-                    cell_handle.write(f"{orientation}\n")
-
-
-def _collapse_to_dominant_segment(spec):
-    """
-    Replace a multi-segment cell by its widest segment to stabilize Neper flattening.
-    """
-    if len(spec["widths"]) <= 1:
-        return False
-
-    dominant_index = max(range(len(spec["widths"])), key=spec["widths"].__getitem__)
-    spec["widths"] = [spec["widths"][dominant_index]]
-    spec["orientations"] = [spec["orientations"][dominant_index]]
-    return True
-
-
-def _should_retry_with_simplified_cells(error, tail_lines):
-    """
-    Retry only for Neper crashes that happen during 2-scale flattening.
-    """
-    if error.returncode >= 0:
-        return False
-
-    joined_output = " ".join(tail_lines).lower()
-    return "flattening 2-scale tessellation" in joined_output
 
 
 def _run_neper_second_tessellation(command):
@@ -544,6 +482,86 @@ def recompute_lamellae(small_cells, new_a, new_b):
     return small_segments
 
 
+def format_lam_wid_widths(widths):
+    """
+    Format the segment widths of one cell for the Neper multiscale file 'lam_wid'.
+
+    A cell with a single segment is written as ``w:0`` (as in the original
+    code).  The padding is required: Neper stores the width index of a lamella
+    only when the specification holds more than one width, and its flattening
+    step copies these indices for every cell once the first cell has them.  A
+    cell with one width next to a first cell with several then makes Neper
+    crash (net_mtess_flatten_cell).  The zero width creates no lamella, because
+    Neper stops after the first one, which already spans the cell.
+    """
+    text = ":".join(str(width) for width in widths)
+    if len(widths) == 1:
+        text += ":0"
+    return text
+
+
+def merge_thin_segments(segments, min_width=MIN_NEPER_SEGMENT_WIDTH, reps=NEPER_LAMELLA_REPS):
+    """
+    Merge the segments of one cell that Neper would not build as separate lamellae.
+
+    Neper steps through the widths w_1..w_n from one end of the cell; after
+    adding lamella k it stops if the remaining length is below reps * w_k
+    (net_tess_lam_seed_set_lam), and it starts the list again if the widths end
+    before the cell does.  The n widths therefore give exactly n lamellae only
+    if they add up to the extent of the cell and, for every k < n, the widths
+    after k are clearly longer than reps * w_k.  Two rules, applied until
+    neither changes anything:
+
+    1. A segment thinner than ``min_width`` joins its neighbours.  Labels
+       alternate, so an interior segment has two neighbours with the same label
+       and the three become one segment.
+    2. If the widths after segment k add up to less than
+       NEPER_REPS_SAFETY_FACTOR * reps * w_k, they are added to segment k.
+
+    The total length is preserved; segments are never dropped.
+
+    Args:
+        segments (list): (width, label) tuples of one cell, in order.
+
+    Returns:
+        list: Merged (width, label) tuples.
+    """
+    merged = [[float(width), label] for width, label in segments]
+
+    while len(merged) > 1:
+        thin = next((i for i, (width, _) in enumerate(merged) if width < min_width), None)
+        if thin is not None:
+            if thin == 0:
+                merged[1][0] += merged[0][0]
+                del merged[0]
+            elif thin == len(merged) - 1 or merged[thin - 1][1] != merged[thin + 1][1]:
+                merged[thin - 1][0] += merged[thin][0]
+                del merged[thin]
+            else:
+                merged[thin - 1][0] += merged[thin][0] + merged[thin + 1][0]
+                del merged[thin:thin + 2]
+            continue
+
+        # Length of the cell that lies after each segment.
+        remaining = [0.0] * len(merged)
+        for k in range(len(merged) - 2, -1, -1):
+            remaining[k] = remaining[k + 1] + merged[k + 1][0]
+        absorbing = next(
+            (
+                k
+                for k in range(len(merged) - 1)
+                if remaining[k] < NEPER_REPS_SAFETY_FACTOR * reps * merged[k][0]
+            ),
+            None,
+        )
+        if absorbing is None:
+            break
+        merged[absorbing][0] += remaining[absorbing]
+        del merged[absorbing + 1:]
+
+    return [(width, label) for width, label in merged]
+
+
 def write_additional_files_for_neper(small_cells, small_segments):
     """Write additional files for Neper, including 'cell' and 'lam_wid'."""
     if len(small_cells) != len(small_segments):
@@ -566,17 +584,16 @@ def write_additional_files_for_neper(small_cells, small_segments):
                 raise RuntimeError(
                     f"Cannot write Neper inputs: cell {cell_index} has unknown label '{label}'."
                 )
-        filtered_segments = [seg for seg in segments if seg[0] >= 0.001]
-        if not filtered_segments:
-            filtered_segments = [max(segments, key=lambda seg: seg[0])]
-        filtered_segments_per_cell.append(filtered_segments)
+        filtered_segments_per_cell.append(merge_thin_segments(segments))
 
     for i, cell in enumerate(small_cells):
         cell.runtime_metadata["neper_segments"] = [
             {"width": float(width), "label": label}
             for width, label in filtered_segments_per_cell[i]
         ]
-        cell.runtime_metadata.pop("neper_simplification", None)
+        cell.runtime_metadata["neper_merged_segment_count"] = (
+            len(small_segments[i]) - len(filtered_segments_per_cell[i])
+        )
         file_name = f"./data/cell{i + 1}"
         with open(file_name, "w", encoding='utf-8') as file:
             for seg in filtered_segments_per_cell[i]:
@@ -590,7 +607,7 @@ def write_additional_files_for_neper(small_cells, small_segments):
         for i, cell in enumerate(small_cells):
             file_wid.write(f"{i + 1} ")
             widths = [seg[0] for seg in filtered_segments_per_cell[i]]
-            file_wid.write(":".join(str(width) for width in widths))
+            file_wid.write(format_lam_wid_widths(widths))
 
             file_wid.write("\n")
 
@@ -616,7 +633,8 @@ def create_second_tessellation(small_cells, logger=None):
         "-morphooptiini", f"file({os.path.join(data_dir, 'small.tess')})",
         "-morpho", f"voronoi::lamellar(w=msfile({os.path.join(data_dir, 'lam_wid')}),"
                    f"v=msfile({os.path.join(data_dir, 'small_normals')}),"
-                   f"pos=msfile({os.path.join(data_dir, 'lam_pos')}))",
+                   f"pos=msfile({os.path.join(data_dir, 'lam_pos')}),"
+                   f"reps={NEPER_LAMELLA_REPS})",
         "-ori", f"random::file({os.path.join(data_dir, 'ori2')},des=euler-bunge:passive)",
         "-oridescriptor", "euler-bunge:passive", "-o", "2scale"
     ]
@@ -627,77 +645,6 @@ def create_second_tessellation(small_cells, logger=None):
             logger.info("Successfully created the .tess file for the tessellation with lamellae.")
     except subprocess.CalledProcessError as e:
         summary, tail_lines = summarize_subprocess_failure(e, "Neper lamellar tessellation creation")
-        if _should_retry_with_simplified_cells(e, tail_lines):
-            original_specs = _load_multiscale_cell_specs(data_dir)
-            working_specs = copy.deepcopy(original_specs)
-            candidate_indices = sorted(
-                (index for index, spec in enumerate(working_specs) if len(spec["widths"]) > 1),
-                key=lambda index: (-len(working_specs[index]["widths"]), index),
-            )
-            simplified_cells = []
-
-            if logger:
-                logger.warning(
-                    "Neper flattening crashed; retrying with simplified lamellar cells."
-                )
-
-            for candidate_index in candidate_indices:
-                dominant_index = max(
-                    range(len(working_specs[candidate_index]["widths"])),
-                    key=working_specs[candidate_index]["widths"].__getitem__,
-                )
-                if not _collapse_to_dominant_segment(working_specs[candidate_index]):
-                    continue
-
-                simplified_cells.append((candidate_index, dominant_index))
-                _write_multiscale_cell_specs(data_dir, working_specs)
-
-                try:
-                    _run_neper_second_tessellation(command2)
-                    for cell_index, retained_index in simplified_cells:
-                        metadata = small_cells[cell_index].runtime_metadata
-                        original_segments = metadata.get("neper_segments", [])
-                        if retained_index >= len(original_segments):
-                            raise RuntimeError(
-                                "Neper simplification metadata does not match generated inputs."
-                            )
-                        retained_segment = original_segments[retained_index]
-                        metadata["neper_segments"] = [retained_segment]
-                        metadata["neper_simplification"] = {
-                            "lossy": True,
-                            "reason": "neper_flattening_failure",
-                            "original_segment_count": len(original_segments),
-                            "retained_segment": retained_segment,
-                        }
-                    if logger:
-                        logger.warning(
-                            "Successfully created the .tess file for the tessellation with lamellae "
-                            "after simplifying %s cell(s): %s.",
-                            len(simplified_cells),
-                            ", ".join(
-                                working_specs[index]["mid"]
-                                for index, _ in simplified_cells[:10]
-                            ) + ("..." if len(simplified_cells) > 10 else ""),
-                        )
-                    return
-                except subprocess.CalledProcessError as retry_error:
-                    retry_summary, retry_tail_lines = summarize_subprocess_failure(
-                        retry_error, "Neper lamellar tessellation creation"
-                    )
-                    if logger and logger.isEnabledFor(logging.DEBUG):
-                        logger.debug(
-                            "Neper retry after simplifying cell %s still failed: %s",
-                            working_specs[candidate_index]["mid"],
-                            retry_summary,
-                        )
-                        if retry_tail_lines:
-                            logger.debug(
-                                "Neper lamellar tessellation retry output tail:\n%s",
-                                "\n".join(retry_tail_lines),
-                            )
-
-            _write_multiscale_cell_specs(data_dir, original_specs)
-
         if logger:
             logger.error("%s", summary)
             if logger.isEnabledFor(logging.DEBUG) and tail_lines:

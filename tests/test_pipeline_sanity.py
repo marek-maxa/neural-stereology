@@ -162,45 +162,11 @@ def test_neper_width_and_orientation_rows_stay_aligned(tmp_path, monkeypatch):
     ]
 
     tools.write_additional_files_for_neper(cells, segments)
-    specifications = tools._load_multiscale_cell_specs(tmp_path / "data")
 
-    assert [len(specification["widths"]) for specification in specifications] == [2, 1]
+    for index, expected_rows in enumerate([2, 1], start=1):
+        rows = (tmp_path / "data" / f"cell{index}").read_text().splitlines()
+        assert len(rows) == expected_rows
     assert [len(cell.runtime_metadata["neper_segments"]) for cell in cells] == [2, 1]
-
-
-def test_neper_fallback_records_the_effective_structure(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "data").mkdir()
-    cell = SimpleNamespace(
-        orientation=[0.0, 0.0, 0.0],
-        lamella_orientation=[1.0, 1.0, 1.0],
-        runtime_metadata={},
-    )
-    tools.write_additional_files_for_neper(
-        [cell],
-        [[(0.4, "gap"), (0.6, "lamella")]],
-    )
-    attempts = []
-
-    def run_neper(command):
-        attempts.append(command)
-        if len(attempts) == 1:
-            raise tools.subprocess.CalledProcessError(
-                -11,
-                command,
-                stderr="Flattening 2-scale tessellation",
-            )
-
-    monkeypatch.setattr(tools, "_run_neper_second_tessellation", run_neper)
-
-    tools.create_second_tessellation([cell])
-
-    assert len(attempts) == 2
-    assert Path.cwd() == tmp_path
-    assert cell.runtime_metadata["neper_simplification"]["lossy"] is True
-    assert cell.runtime_metadata["neper_segments"] == [
-        {"width": 0.6, "label": "lamella"}
-    ]
 
 
 def test_precision_assessment_compares_one_value_per_cell(tmp_path, monkeypatch):

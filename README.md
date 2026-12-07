@@ -22,7 +22,7 @@ The currently implemented part of the repository is the 3D structure-generation 
 ## Repository Structure
 
 - `src/lamella/` — synthetic 3D structure generation (inherited generator, run as a script)
-- `src/neural_stereology/` — installable package with the new pipeline stages (currently `sections`)
+- `src/neural_stereology/` — installable package with the new pipeline stages (currently `sections`, `ebsd`, `inputs`)
 - `scripts/` — thin command-line entry points
 - `configs/` — versioned JSON run configurations
 - `notebooks/` — exploratory JupyterLab notebooks (outputs stripped on commit)
@@ -202,6 +202,18 @@ rgb = ipf_rgb(ebsd_map.euler, direction=(0, 1, 0))  # IPF along sample Y
 Synthetic sections can be "measured" like a real scan: `virtual_scan(section, step,
 orientation_noise_deg=...)` samples the section on a hexagonal grid, optionally adds isotropic
 orientation noise, and resamples to a square grid with the same nearest-neighbor step as `read_ang`.
+
+## Texture Model
+
+`neural_stereology.inputs` samples cell orientations from the fiber texture model (concentration
+`kappa` of <111> around the loading direction) and provides the reference estimator of `kappa`:
+
+```python
+from neural_stereology.inputs import sample_orientations, tilt, estimate_kappa
+
+euler = sample_orientations(807, kappa=20.0, seed=42)  # Bunge Euler angles, radians
+kappa_hat = estimate_kappa(tilt(euler))                # maximum likelihood estimate
+```
 
 ## Notes
 

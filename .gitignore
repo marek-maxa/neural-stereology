@@ -35,6 +35,7 @@ src/lamella/inner_cells
 src/lamella/orientation
 src/lamella/visualization/
 outputs/
+/data/
 
 # Generated mesh / solver artifacts
 *.geo

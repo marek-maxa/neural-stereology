@@ -9,7 +9,7 @@ chords are chained through the shared cell edges into closed loops.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -28,6 +28,8 @@ class Tessellation:
     cell_ids: dict[int, int]
     orientations: dict[int, np.ndarray]
     parent_cell_ids: dict[int, int]
+    # Laguerre generators ``(x, y, z, weight)`` per cell id; empty if the file has no ``*seed``.
+    seeds: dict[int, np.ndarray] = field(default_factory=dict)
 
     @property
     def bounds(self) -> np.ndarray:
@@ -126,7 +128,9 @@ def _read_counted_record(
 
 def _read_cell_data(
     lines: list[str], cell_count: int
-) -> tuple[str | None, str | None, dict[int, int], dict[int, np.ndarray]]:
+) -> tuple[
+    str | None, str | None, dict[int, int], dict[int, np.ndarray], dict[int, np.ndarray]
+]:
     cell_start = _find_line(lines, "**cell")
     if cell_start is None:
         raise ValueError("Neper tessellation has no **cell section.")
@@ -178,7 +182,19 @@ def _read_cell_data(
             )
             cursor += 1
 
-    return symmetry, descriptor, local_to_actual, orientations
+    seeds: dict[int, np.ndarray] = {}
+    seed_index = _find_line(section, "*seed")
+    if seed_index is not None:
+        cursor = seed_index + 1
+        for _ in range(cell_count):
+            cursor = _next_nonempty(section, cursor)
+            values = section[cursor].split()
+            if len(values) < 5:
+                raise ValueError(f"Invalid seed record: {section[cursor].strip()!r}.")
+            seeds[local_to_actual[int(values[0])]] = np.asarray(values[1:5], dtype=float)
+            cursor += 1
+
+    return symmetry, descriptor, local_to_actual, orientations, seeds
 
 
 def _read_faces(lines: list[str]) -> dict[int, tuple[int, ...]]:
@@ -281,7 +297,7 @@ def read_tessellation(path: str | Path) -> Tessellation:
         vertices[int(values[0])] = np.asarray(values[1:4], dtype=float)
         cursor += 1
 
-    symmetry, descriptor, cell_ids, orientations = _read_cell_data(lines, cell_count)
+    symmetry, descriptor, cell_ids, orientations, seeds = _read_cell_data(lines, cell_count)
     return Tessellation(
         dimension=dimension,
         crystal_symmetry=symmetry,
@@ -292,6 +308,7 @@ def read_tessellation(path: str | Path) -> Tessellation:
         cell_ids=cell_ids,
         orientations=orientations,
         parent_cell_ids=_read_parent_ids(lines, cell_count),
+        seeds=seeds,
     )
 
 

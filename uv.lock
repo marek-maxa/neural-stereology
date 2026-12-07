@@ -1112,6 +1112,7 @@ dependencies = [
     { name = "orix" },
     { name = "pandas" },
     { name = "scipy" },
+    { name = "tqdm" },
 ]
 
 [package.dev-dependencies]
@@ -1132,6 +1133,7 @@ requires-dist = [
     { name = "orix", specifier = ">=0.15.0" },
     { name = "pandas", specifier = ">=2.2.0" },
     { name = "scipy", specifier = ">=1.14.0" },
+    { name = "tqdm", specifier = ">=4.70.1" },
 ]
 
 [package.metadata.requires-dev]

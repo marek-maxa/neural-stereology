@@ -22,7 +22,7 @@ The currently implemented part of the repository is the 3D structure-generation 
 ## Repository Structure
 
 - `src/lamella/` — synthetic 3D structure generation (inherited generator, run as a script)
-- `src/neural_stereology/` — installable package with the new pipeline stages (currently `sections`, `ebsd`, `inputs`)
+- `src/neural_stereology/` — installable package with the new pipeline stages (currently `sections`, `ebsd`, `inputs`, `dataset`)
 - `scripts/` — thin command-line entry points
 - `configs/` — versioned JSON run configurations
 - `notebooks/` — exploratory JupyterLab notebooks (outputs stripped on commit)
@@ -213,6 +213,24 @@ from neural_stereology.inputs import sample_orientations, tilt, estimate_kappa
 
 euler = sample_orientations(807, kappa=20.0, seed=42)  # Bunge Euler angles, radians
 kappa_hat = estimate_kappa(tilt(euler))                # maximum likelihood estimate
+```
+
+## Datasets
+
+A dataset is described by a JSON config in `configs/` and written to `data/datasets/<name>/`
+(ignored by git): one directory per 3D structure with its parameters and cell orientations, a
+manifest, and the section geometry. Generation is reproducible from the config, can be resumed,
+and can be extended by raising `n_samples`.
+
+```bash
+uv run python scripts/generate_dataset.py --config configs/dataset_kappa_v0.json
+```
+
+```python
+from neural_stereology.dataset import DatasetStore
+
+sample = DatasetStore("data/datasets/kappa_v0").read_sample(0)
+sample.parameters["kappa"], sample.split, sample.euler_maps()  # (sections, H, W, 3) Euler angles
 ```
 
 ## Notes

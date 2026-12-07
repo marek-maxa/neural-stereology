@@ -1,0 +1,11 @@
+{
+  "name": "kappa_v0",
+  "structure": "laguerre",
+  "seed": 20261207,
+  "n_samples": 5000,
+  "kappa_range": [0.0, 40.0],
+  "tessellation": "src/lamella/tessellation",
+  "geometry_tess": "src/lamella/data/small.tess",
+  "sections": {"axes": ["x", "y"], "n_positions": 11, "margin": 0.05, "resolution": 256},
+  "split": {"train": 0.8, "validation": 0.1, "test": 0.1}
+}

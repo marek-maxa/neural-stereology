@@ -10,8 +10,6 @@ into its own directory:
     tb/                      TensorBoard logs
 """
 
-from __future__ import annotations
-
 import json
 import logging
 from dataclasses import asdict, dataclass, field
@@ -80,8 +78,14 @@ def build_model(config: TrainConfig, in_channels: int) -> SectionCNN:
 
 @torch.no_grad()
 def predict(
-    model: SectionCNN, dataset: SectionDataset, *, target_scale: float, device: torch.device,
-    batch_size: int = 256, num_workers: int = 0, progress: bool = False,
+    model: SectionCNN,
+    dataset: SectionDataset,
+    *,
+    target_scale: float,
+    device: torch.device,
+    batch_size: int = 256,
+    num_workers: int = 0,
+    progress: bool = False,
 ) -> pd.DataFrame:
     """Predictions for every section: columns ``index``, ``section``, ``target``, ``prediction``."""
     model.eval()
@@ -124,8 +128,12 @@ def train(config: TrainConfig, run_dir: str | Path, *, progress: bool = True) ->
     logger.info("Model: %d parameters", n_parameters)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
     loader = DataLoader(
-        datasets["train"], batch_size=config.batch_size, shuffle=True, num_workers=config.num_workers,
-        generator=torch.Generator().manual_seed(config.seed), drop_last=True,
+        datasets["train"],
+        batch_size=config.batch_size,
+        shuffle=True,
+        num_workers=config.num_workers,
+        generator=torch.Generator().manual_seed(config.seed),
+        drop_last=True,
         persistent_workers=config.num_workers > 0,
     )
     prediction_arguments = dict(target_scale=config.target_scale, device=device, num_workers=config.num_workers)
@@ -166,9 +174,9 @@ def train(config: TrainConfig, run_dir: str | Path, *, progress: bool = True) ->
         errors = {}
         for split in ("validation", "test"):
             predictions = predict(model, datasets[split], **prediction_arguments)
-            predictions.rename(columns={"target": config.parameter, "prediction": f"{config.parameter}_predicted"}).to_csv(
-                run_dir / f"predictions_{split}.csv", index=False
-            )
+            predictions.rename(
+                columns={"target": config.parameter, "prediction": f"{config.parameter}_predicted"}
+            ).to_csv(run_dir / f"predictions_{split}.csv", index=False)
             errors[f"{split}_rmse"] = rmse(predictions)
 
     summary = {
@@ -181,6 +189,11 @@ def train(config: TrainConfig, run_dir: str | Path, *, progress: bool = True) ->
         "timing_seconds": timer.as_dict(),
     }
     (run_dir / "run.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
-    logger.info("Best epoch %d: validation RMSE %.3f, test RMSE %.3f", best_epoch, errors["validation_rmse"], errors["test_rmse"])
+    logger.info(
+        "Best epoch %d: validation RMSE %.3f, test RMSE %.3f",
+        best_epoch,
+        errors["validation_rmse"],
+        errors["test_rmse"],
+    )
     logger.info("Timing:\n%s", timer.summary())
     return summary

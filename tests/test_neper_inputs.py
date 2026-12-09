@@ -50,9 +50,7 @@ def test_single_segment_cell_is_padded_with_a_zero_width(tmp_path, monkeypatch):
     (tmp_path / "data").mkdir()
     cells = [make_cell(), make_cell()]
 
-    tools.write_additional_files_for_neper(
-        cells, [[(0.4, "gap"), (0.2, "lamella"), (0.4, "gap")], [(0.6, "gap")]]
-    )
+    tools.write_additional_files_for_neper(cells, [[(0.4, "gap"), (0.2, "lamella"), (0.4, "gap")], [(0.6, "gap")]])
 
     lines = (tmp_path / "data" / "lam_wid").read_text().splitlines()
     assert lines == ["1 0.4:0.2:0.4", "2 0.6:0"]
@@ -65,23 +63,31 @@ def test_single_segment_cell_is_padded_with_a_zero_width(tmp_path, monkeypatch):
 AUDIT_CASES = {
     # last gap 0.9 % of the lamella before it: Neper does not build it
     "seed1_cell16": (
-        [(0.04427441927191003, "gap"), (0.13534439443890228, "lamella"),
-         (0.0012648862891876944, "gap")],
+        [(0.04427441927191003, "gap"), (0.13534439443890228, "lamella"), (0.0012648862891876944, "gap")],
         ["gap", "lamella"],
     ),
     # last gap below the absolute threshold
     "seed42_cell198": (
-        [(0.01068971969197588, "gap"), (0.10561257307484917, "lamella"),
-         (0.0431217698247445, "gap"), (0.126735087689819, "lamella"),
-         (4.564971861144296e-05, "gap")],
+        [
+            (0.01068971969197588, "gap"),
+            (0.10561257307484917, "lamella"),
+            (0.0431217698247445, "gap"),
+            (0.126735087689819, "lamella"),
+            (4.564971861144296e-05, "gap"),
+        ],
         ["gap", "lamella", "gap", "lamella"],
     ),
     # first gap below the absolute threshold: dropping it left a strip at the far end
     "kappa25_cell66": (
-        [(0.0003872360371428296, "gap"), (0.045727384100911705, "lamella"),
-         (0.02663078377506156, "gap"), (0.05487286092109406, "lamella"),
-         (0.10944567473179254, "gap"), (0.05487286092109411, "lamella"),
-         (0.021525699512903174, "gap")],
+        [
+            (0.0003872360371428296, "gap"),
+            (0.045727384100911705, "lamella"),
+            (0.02663078377506156, "gap"),
+            (0.05487286092109406, "lamella"),
+            (0.10944567473179254, "gap"),
+            (0.05487286092109411, "lamella"),
+            (0.021525699512903174, "gap"),
+        ],
         ["lamella", "gap", "lamella", "gap", "lamella", "gap"],
     ),
     # thin lamella at the end of a cell
@@ -106,15 +112,11 @@ def test_thin_segments_are_merged_into_neighbours(name):
 
     assert [label for _, label in merged] == expected_labels
     assert sum(width for width, _ in merged) == pytest.approx(extent, rel=1e-12)
-    assert neper_lamella_count(
-        written_widths(merged), extent, tools.NEPER_LAMELLA_REPS
-    ) == len(merged)
+    assert neper_lamella_count(written_widths(merged), extent, tools.NEPER_LAMELLA_REPS) == len(merged)
 
 
 def test_thin_interior_segment_joins_both_neighbours():
-    merged = tools.merge_thin_segments(
-        [(0.2, "gap"), (0.0004, "lamella"), (0.3, "gap"), (0.1, "lamella")]
-    )
+    merged = tools.merge_thin_segments([(0.2, "gap"), (0.0004, "lamella"), (0.3, "gap"), (0.1, "lamella")])
 
     assert [label for _, label in merged] == ["gap", "lamella"]
     assert merged[0][0] == pytest.approx(0.5004)
@@ -129,10 +131,7 @@ def test_merged_segments_give_one_neper_lamella_each():
         count = generator.randint(1, 9)
         first = generator.choice(["gap", "lamella"])
         other = "lamella" if first == "gap" else "gap"
-        segments = [
-            (10 ** generator.uniform(-5, -0.5), first if i % 2 == 0 else other)
-            for i in range(count)
-        ]
+        segments = [(10 ** generator.uniform(-5, -0.5), first if i % 2 == 0 else other) for i in range(count)]
         extent = sum(width for width, _ in segments)
 
         merged = tools.merge_thin_segments(segments)
@@ -141,9 +140,7 @@ def test_merged_segments_give_one_neper_lamella_each():
         assert sum(width for width, _ in merged) == pytest.approx(extent, rel=1e-12)
         assert all(a != b for a, b in zip(labels, labels[1:]))
         for factor in (1 - 1e-6, 1.0, 1 + 1e-6):
-            assert neper_lamella_count(
-                written_widths(merged), extent * factor, tools.NEPER_LAMELLA_REPS
-            ) == len(merged)
+            assert neper_lamella_count(written_widths(merged), extent * factor, tools.NEPER_LAMELLA_REPS) == len(merged)
 
 
 def test_orientation_rows_follow_the_merged_segments(tmp_path, monkeypatch):
@@ -155,10 +152,7 @@ def test_orientation_rows_follow_the_merged_segments(tmp_path, monkeypatch):
     tools.write_additional_files_for_neper([cell], [segments])
 
     rows = (tmp_path / "data" / "cell1").read_text().splitlines()
-    expected_rows = [
-        "1.1 1.2 1.3" if label == "lamella" else "0.1 0.2 0.3"
-        for label in expected_labels
-    ]
+    expected_rows = ["1.1 1.2 1.3" if label == "lamella" else "0.1 0.2 0.3" for label in expected_labels]
     assert rows == expected_rows
     assert [s["label"] for s in cell.runtime_metadata["neper_segments"]] == expected_labels
     assert cell.runtime_metadata["neper_merged_segment_count"] == 1
@@ -188,9 +182,7 @@ def test_neper_failure_is_raised_and_nothing_is_simplified(tmp_path, monkeypatch
 
     def run_neper(command):
         attempts.append(command)
-        raise tools.subprocess.CalledProcessError(
-            -11, command, stderr="Flattening 2-scale tessellation"
-        )
+        raise tools.subprocess.CalledProcessError(-11, command, stderr="Flattening 2-scale tessellation")
 
     monkeypatch.setattr(tools, "_run_neper_second_tessellation", run_neper)
 

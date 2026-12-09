@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Train a network from a JSON config; run from the repository root with the ``nn`` dependency group."""
 
 import argparse

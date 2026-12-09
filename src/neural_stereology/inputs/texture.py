@@ -26,8 +26,6 @@ The direction ``v = <111>`` is fixed: the closed form above holds only for it an
 model of the paper uses no other.
 """
 
-from __future__ import annotations
-
 from functools import lru_cache
 
 import numpy as np

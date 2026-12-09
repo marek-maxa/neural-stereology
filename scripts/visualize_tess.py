@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """
 Create a visualization scene from a Neper tessellation.
 
@@ -7,7 +5,6 @@ The script always tries to export a POV-Ray scene via Neper.
 If `povray` is available, it also attempts to render a PNG.
 """
 
-from pathlib import Path
 import argparse
 import json
 import math
@@ -15,6 +12,7 @@ import re
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
 
 def run_command(command, cwd=None, allow_failure=False):
@@ -108,8 +106,7 @@ def _angles_close(a, b, tol=1e-6):
 
 def _interpolate_rgb(color_a, color_b, weight):
     return tuple(
-        round((1.0 - weight) * channel_a + weight * channel_b)
-        for channel_a, channel_b in zip(color_a, color_b)
+        round((1.0 - weight) * channel_a + weight * channel_b) for channel_a, channel_b in zip(color_a, color_b)
     )
 
 
@@ -184,15 +181,14 @@ def build_propensity_color_file(tess_path, results_json_path, output_stem, lamel
         twin_orientation = tuple(float(value) for value in cell["lamella_orientation"])
         parent_color = ":".join(str(channel) for channel in propensity_to_rgb(cell["twinning_propensity"]))
 
-        for orientation in orientations[offset:offset + group_size]:
+        for orientation in orientations[offset : offset + group_size]:
             if _angles_close(orientation, parent_orientation):
                 colors.append(parent_color)
             elif _angles_close(orientation, twin_orientation):
                 colors.append(lamella_color)
             else:
                 raise RuntimeError(
-                    "Could not classify multiscale orientation as parent or twin: "
-                    f"{orientation} for cell {cell['cid']}"
+                    f"Could not classify multiscale orientation as parent or twin: {orientation} for cell {cell['cid']}"
                 )
         offset += group_size
 
@@ -206,10 +202,7 @@ def build_propensity_color_file(tess_path, results_json_path, output_stem, lamel
 
 def find_scale_png(output_stem):
     pattern = re.compile(rf"^{re.escape(output_stem.name)}-scale.*\.png$")
-    candidates = [
-        path for path in output_stem.parent.iterdir()
-        if path.is_file() and pattern.match(path.name)
-    ]
+    candidates = [path for path in output_stem.parent.iterdir() if path.is_file() and pattern.match(path.name)]
     return sorted(candidates)[-1] if candidates else None
 
 
@@ -321,14 +314,23 @@ def main():
         legend_stem = output_stem.parent / f"{output_stem.name}-legend"
         legend_result = run_command(
             [
-                "neper", "-V", str(tess_path),
-                "-showtess", "0",
-                "-showscale", "1",
-                "-datacellcol", f"real:file({values_path})",
-                "-datacellcolscheme", args.colormap,
-                "-datacellscale", "0.0:0.5",
-                "-datacellscaletitle", "Propensity for twinning",
-                "-print", str(legend_stem),
+                "neper",
+                "-V",
+                str(tess_path),
+                "-showtess",
+                "0",
+                "-showscale",
+                "1",
+                "-datacellcol",
+                f"real:file({values_path})",
+                "-datacellcolscheme",
+                args.colormap,
+                "-datacellscale",
+                "0.0:0.5",
+                "-datacellscaletitle",
+                "Propensity for twinning",
+                "-print",
+                str(legend_stem),
             ],
             allow_failure=True,
         )

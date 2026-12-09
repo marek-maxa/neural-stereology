@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from orix.quaternion import Orientation, symmetry
-from tess_helpers import BOX_ORIENTATION, L_ORIENTATION, l_and_box_text
+from tess_helpers import BOX_ORIENTATION, L_ORIENTATION
 
 from neural_stereology.ebsd import (
     hex_grid,
@@ -13,10 +13,8 @@ from neural_stereology.sections import compute_section, read_tessellation
 
 
 @pytest.fixture
-def l_and_box_section(tmp_path):
-    path = tmp_path / "l_and_box.tess"
-    path.write_text(l_and_box_text())
-    return compute_section(read_tessellation(path), axis="z", position=0.5, resolution=8)
+def l_and_box_section(l_and_box_tess):
+    return compute_section(read_tessellation(l_and_box_tess), axis="z", position=0.5, resolution=8)
 
 
 def test_hex_grid_matches_tsl_layout():

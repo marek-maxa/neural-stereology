@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Generate (or resume / extend) a dataset from a JSON config; run from the repository root."""
 
 import argparse
@@ -12,7 +10,9 @@ from neural_stereology.dataset import generate_dataset, load_dataset_config
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--config", required=True, type=Path, help="dataset config (JSON)")
-    parser.add_argument("--output-root", type=Path, default=Path("data/datasets"), help="parent of the dataset directory")
+    parser.add_argument(
+        "--output-root", type=Path, default=Path("data/datasets"), help="parent of the dataset directory"
+    )
     parser.add_argument("--n-samples", type=int, help="override n_samples of the config (e.g. a quick trial)")
     arguments = parser.parse_args()
 

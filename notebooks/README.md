@@ -10,5 +10,5 @@ Exploratory work: visual checks, prototyping, inspecting samples.
 Start JupyterLab from the repository root:
 
 ```bash
-uv run --group dev jupyter lab
+uv run --group notebook jupyter lab
 ```

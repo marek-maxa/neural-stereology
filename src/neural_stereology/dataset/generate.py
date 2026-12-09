@@ -11,8 +11,6 @@ and its index: datasets can be resumed, extended by raising ``n_samples`` and
 regenerated sample by sample.
 """
 
-from __future__ import annotations
-
 import hashlib
 import json
 import logging
@@ -21,6 +19,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from importlib.metadata import version
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 from scipy.spatial import cKDTree
@@ -87,7 +86,7 @@ class DatasetConfig:
             raise ValueError("n_samples must be non-negative.")
 
     @classmethod
-    def from_dict(cls, values: dict) -> DatasetConfig:
+    def from_dict(cls, values: dict) -> Self:
         values = dict(values)
         sections = dict(values.pop("sections", {}))
         if "axes" in sections:
@@ -129,7 +128,9 @@ def match_cells_to_generators(tessellation: Tessellation, generators: np.ndarray
     distances, rows = cKDTree(generators).query(coordinates)
     if distances.max() > _GENERATOR_TOLERANCE:
         worst = cell_ids[int(distances.argmax())]
-        raise ValueError(f"Cell {worst} has no generator within {_GENERATOR_TOLERANCE} (distance {distances.max():.2e}).")
+        raise ValueError(
+            f"Cell {worst} has no generator within {_GENERATOR_TOLERANCE} (distance {distances.max():.2e})."
+        )
     if len(set(rows.tolist())) != len(rows):
         raise ValueError("Two cells were matched to the same generator.")
     return dict(zip(cell_ids, rows.tolist()))
@@ -165,7 +166,9 @@ def sample_design(config: DatasetConfig, index: int) -> tuple[float, str, list[i
     """Return ``(kappa, split, orientation_seed)`` of sample ``index``."""
     rng = np.random.default_rng([config.seed, index, _STREAM_DESIGN])
     kappa = float(rng.uniform(*config.kappa_range))
-    split = SPLITS[int(np.searchsorted(np.cumsum(list(config.split.values())), rng.uniform(), side="right").clip(max=2))]
+    split = SPLITS[
+        int(np.searchsorted(np.cumsum(list(config.split.values())), rng.uniform(), side="right").clip(max=2))
+    ]
     return kappa, split, [config.seed, index, _STREAM_ORIENTATIONS]
 
 

@@ -1,7 +1,5 @@
 """Wall-clock timing of pipeline stages, to see where a run spends its time."""
 
-from __future__ import annotations
-
 import time
 from contextlib import contextmanager
 
@@ -42,8 +40,7 @@ class StageTimer:
         total = self.total
         width = max((len(name) for name in self.durations), default=5)
         lines = [
-            f"{name:<{width}}  {value:9.2f} s  {100 * value / total:5.1f} %"
-            for name, value in self.durations.items()
+            f"{name:<{width}}  {value:9.2f} s  {100 * value / total:5.1f} %" for name, value in self.durations.items()
         ]
         lines.append(f"{'total':<{width}}  {total:9.2f} s")
         return "\n".join(lines)

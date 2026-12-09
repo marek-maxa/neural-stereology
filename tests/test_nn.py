@@ -6,7 +6,7 @@ import pytest
 torch = pytest.importorskip("torch")
 pytest.importorskip("tensorboard")
 
-from tess_helpers import l_and_box_text  # noqa: E402
+from tess_helpers import write_toy_inputs  # noqa: E402
 
 from neural_stereology.dataset import DatasetConfig, DatasetStore, SectionConfig, generate_dataset  # noqa: E402
 from neural_stereology.ebsd import ipf_rgb  # noqa: E402
@@ -16,11 +16,15 @@ from neural_stereology.nn import SectionCNN, SectionDataset, TrainConfig, load_t
 @pytest.fixture(scope="module")
 def dataset_root(tmp_path_factory):
     root = tmp_path_factory.mktemp("nn")
-    (root / "small.tess").write_text(l_and_box_text(seeds=[(0.25, 0.25, 0.5, 0.1), (0.75, 0.75, 0.5, 0.2)]))
-    (root / "tessellation").write_text("1 0.25 0.25 0.5 0.1\n2 0.75 0.75 0.5 0.2\n")
+    tess, generators = write_toy_inputs(root)
     config = DatasetConfig(
-        name="toy", seed=3, n_samples=40, kappa_range=(0.0, 40.0), tessellation=str(root / "tessellation"),
-        geometry_tess=str(root / "small.tess"), sections=SectionConfig(axes=("x",), n_positions=2, margin=0.2, resolution=16),
+        name="toy",
+        seed=3,
+        n_samples=40,
+        kappa_range=(0.0, 40.0),
+        tessellation=str(generators),
+        geometry_tess=str(tess),
+        sections=SectionConfig(axes=("x",), n_positions=2, margin=0.2, resolution=16),
         split={"train": 0.6, "validation": 0.2, "test": 0.2},
     )
     generate_dataset(config, root / "ds", progress=False)
@@ -76,8 +80,15 @@ def test_pixelwise_model_ignores_pixel_positions():
 
 def test_training_run_writes_reproducible_results(dataset_root, tmp_path):
     config = TrainConfig(
-        name="toy", dataset=str(dataset_root), target_scale=40.0, model={"widths": [4, 8], "head_width": 8},
-        batch_size=8, max_epochs=3, patience=2, seed=1, num_workers=0,
+        name="toy",
+        dataset=str(dataset_root),
+        target_scale=40.0,
+        model={"widths": [4, 8], "head_width": 8},
+        batch_size=8,
+        max_epochs=3,
+        patience=2,
+        seed=1,
+        num_workers=0,
     )
     (tmp_path / "config.json").write_text(json.dumps(config.to_dict()))
     assert load_train_config(tmp_path / "config.json") == config

@@ -11,8 +11,6 @@ nearest measured point (nearest-neighbor resampling, as in OIM's hex-to-square
 conversion), so no orientations are averaged or invented.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -73,16 +71,12 @@ def read_ang(path: str | Path, *, step: float | None = None) -> EbsdMap:
     """
     source = Path(path)
     header, columns, header_lines = _read_header(source)
-    table = pd.read_csv(
-        source, sep=r"\s+", skiprows=header_lines, header=None, engine="c"
-    ).to_numpy(dtype=float)
+    table = pd.read_csv(source, sep=r"\s+", skiprows=header_lines, header=None, engine="c").to_numpy(dtype=float)
     if not columns:
         extra = [f"column_{index}" for index in range(len(DEFAULT_COLUMNS), table.shape[1])]
         columns = (DEFAULT_COLUMNS + extra)[: table.shape[1]]
     if len(columns) != table.shape[1]:
-        raise ValueError(
-            f"{source.name}: {table.shape[1]} data columns but {len(columns)} column names."
-        )
+        raise ValueError(f"{source.name}: {table.shape[1]} data columns but {len(columns)} column names.")
 
     step = float(step if step is not None else header.get("XSTEP", "nan"))
     if not np.isfinite(step) or step <= 0:

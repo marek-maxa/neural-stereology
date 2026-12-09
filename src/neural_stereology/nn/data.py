@@ -10,8 +10,6 @@ assembled by indexing the table with the section's ``cell_index`` map.  Changing
 representation (e.g. 3 -> 9 channels) therefore needs no new dataset.
 """
 
-from __future__ import annotations
-
 import numpy as np
 import torch
 from torch.utils.data import Dataset
@@ -48,7 +46,12 @@ class SectionDataset(Dataset):
     """
 
     def __init__(
-        self, store: DatasetStore, split: str, *, channels: str = "ipf_loading", parameter: str = "kappa",
+        self,
+        store: DatasetStore,
+        split: str,
+        *,
+        channels: str = "ipf_loading",
+        parameter: str = "kappa",
         downsample: int = 1,
     ) -> None:
         if downsample < 1:
@@ -66,7 +69,9 @@ class SectionDataset(Dataset):
         self.n_channels = self.cell_values.shape[-1]
         # (sample position, section) of every item.
         counts = [len(geometry) for geometry in self.geometries]
-        self._items = np.array([(position, section) for position, count in enumerate(counts) for section in range(count)])
+        self._items = np.array(
+            [(position, section) for position, count in enumerate(counts) for section in range(count)]
+        )
 
     def __len__(self) -> int:
         return len(self._items)

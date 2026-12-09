@@ -3,7 +3,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from tess_helpers import BOX_ORIENTATION, L_ORIENTATION, l_and_box_text
+from tess_helpers import BOX_ORIENTATION, BOX_SEED, L_ORIENTATION, l_and_box_text
 
 from neural_stereology.dataset import (
     DatasetConfig,
@@ -21,31 +21,24 @@ from neural_stereology.inputs import estimate_kappa, tilt
 from neural_stereology.sections import compute_section, read_tessellation
 
 REPO = Path(__file__).resolve().parents[1]
-# Generators of the two test cells; the generator file lists them among others, in another order.
-L_SEED, BOX_SEED = (0.25, 0.25, 0.5, 0.1), (0.75, 0.75, 0.5, 0.2)
-GENERATOR_ROWS = [(1.5, 1.5, 1.5, 0.3), BOX_SEED, (-0.4, 0.2, 0.1, 0.0), L_SEED]
 
 
-@pytest.fixture
-def inputs(tmp_path):
-    tess = tmp_path / "small.tess"
-    tess.write_text(l_and_box_text(seeds=[L_SEED, BOX_SEED]))
-    generators = tmp_path / "tessellation"
-    generators.write_text("".join(f"{i} {x} {y} {z} {r}\n" for i, (x, y, z, r) in enumerate(GENERATOR_ROWS, 1)))
-    return tess, generators
-
-
-def _config(inputs, **overrides):
-    tess, generators = inputs
+def _config(toy_inputs, **overrides):
+    tess, generators = toy_inputs
     values = dict(
-        name="test", seed=5, n_samples=6, kappa_range=(0.0, 40.0), tessellation=str(generators),
-        geometry_tess=str(tess), sections=SectionConfig(axes=("x", "y"), n_positions=3, margin=0.1, resolution=16),
+        name="test",
+        seed=5,
+        n_samples=6,
+        kappa_range=(0.0, 40.0),
+        tessellation=str(generators),
+        geometry_tess=str(tess),
+        sections=SectionConfig(axes=("x", "y"), n_positions=3, margin=0.1, resolution=16),
     )
     return DatasetConfig(**{**values, **overrides})
 
 
-def test_cells_are_matched_to_generator_rows(inputs):
-    tess, generators = inputs
+def test_cells_are_matched_to_generator_rows(toy_inputs):
+    tess, generators = toy_inputs
     tessellation = read_tessellation(tess)
     np.testing.assert_allclose(tessellation.seeds[2], BOX_SEED)
     assert match_cells_to_generators(tessellation, read_generators(generators)) == {1: 3, 2: 1}
@@ -58,8 +51,8 @@ def test_cells_are_matched_to_generator_rows(inputs):
         match_cells_to_generators(read_tessellation(without_seeds), read_generators(generators))
 
 
-def test_section_geometry_indexes_the_orientation_table(inputs):
-    tess, generators = inputs
+def test_section_geometry_indexes_the_orientation_table(toy_inputs):
+    tess, generators = toy_inputs
     tessellation = read_tessellation(tess)
     sections = SectionConfig(axes=("x", "y"), n_positions=3, margin=0.1, resolution=16)
     geometry = build_section_geometry(tessellation, {1: 3, 2: 1}, sections)
@@ -101,8 +94,8 @@ def test_store_round_trip_with_shared_and_own_geometry(tmp_path):
         store.write_sample(4, orientations, parameters={}, seed=[], split="holdout")
 
 
-def test_generated_dataset_is_complete_and_consistent(inputs, tmp_path):
-    config = _config(inputs)
+def test_generated_dataset_is_complete_and_consistent(toy_inputs, tmp_path):
+    config = _config(toy_inputs)
     timer = generate_dataset(config, tmp_path / "ds", progress=False)
     store = DatasetStore(tmp_path / "ds")
 
@@ -120,8 +113,8 @@ def test_generated_dataset_is_complete_and_consistent(inputs, tmp_path):
         assert sample.euler_maps().shape == (6, 16, 16, 3) and np.isfinite(sample.euler_maps()).all()
 
 
-def test_generation_is_reproducible_resumable_and_extendable(inputs, tmp_path):
-    config = _config(inputs)
+def test_generation_is_reproducible_resumable_and_extendable(toy_inputs, tmp_path):
+    config = _config(toy_inputs)
     generate_dataset(config, tmp_path / "a", progress=False)
     reference = [DatasetStore(tmp_path / "a").read_sample(i).orientations for i in range(6)]
 
@@ -134,7 +127,7 @@ def test_generation_is_reproducible_resumable_and_extendable(inputs, tmp_path):
     assert (store.sample_dir(1) / "orientation").stat().st_mtime_ns == untouched
 
     # More samples: the first ones do not change.
-    larger = _config(inputs, n_samples=9)
+    larger = _config(toy_inputs, n_samples=9)
     generate_dataset(larger, tmp_path / "b", progress=False)
     other = DatasetStore(tmp_path / "b")
     assert len(other.read_manifest()) == 9
@@ -143,11 +136,11 @@ def test_generation_is_reproducible_resumable_and_extendable(inputs, tmp_path):
 
     # A different design must not be mixed into an existing directory.
     with pytest.raises(ValueError, match="different config"):
-        generate_dataset(_config(inputs, seed=6), tmp_path / "a", progress=False)
+        generate_dataset(_config(toy_inputs, seed=6), tmp_path / "a", progress=False)
 
 
-def test_design_is_uniform_and_split_follows_probabilities(inputs):
-    config = _config(inputs, kappa_range=(10.0, 30.0))
+def test_design_is_uniform_and_split_follows_probabilities(toy_inputs):
+    config = _config(toy_inputs, kappa_range=(10.0, 30.0))
     designs = [sample_design(config, index) for index in range(4000)]
     kappa = np.array([design[0] for design in designs])
     assert kappa.min() >= 10 and kappa.max() <= 30
@@ -158,17 +151,17 @@ def test_design_is_uniform_and_split_follows_probabilities(inputs):
     assert abs(np.mean(kappa[[design[1] == "test" for design in designs]]) - 20) < 1.5
 
 
-def test_config_file_round_trip_and_validation(inputs, tmp_path):
-    config = _config(inputs)
+def test_config_file_round_trip_and_validation(toy_inputs, tmp_path):
+    config = _config(toy_inputs)
     path = tmp_path / "config.json"
     path.write_text(json.dumps(config.to_dict()))
     assert load_dataset_config(path) == config
     with pytest.raises(ValueError):
-        _config(inputs, split={"train": 0.5, "validation": 0.1, "test": 0.1})
+        _config(toy_inputs, split={"train": 0.5, "validation": 0.1, "test": 0.1})
     with pytest.raises(ValueError):
-        _config(inputs, structure="lamellar")
+        _config(toy_inputs, structure="lamellar")
     with pytest.raises(ValueError):
-        _config(inputs, kappa_range=(5.0, 1.0))
+        _config(toy_inputs, kappa_range=(5.0, 1.0))
 
 
 def test_repository_config_is_valid():
@@ -178,9 +171,9 @@ def test_repository_config_is_valid():
 
 @pytest.mark.skipif(
     not (REPO / "src/lamella/data/small.tess").is_file() or not (REPO / "src/lamella/orientation").is_file(),
-    reason="generator inputs/outputs are not part of the repository",
+    reason="generator toy_inputs/outputs are not part of the repository",
 )
-def test_real_window_tessellation_matches_generator_inputs(tmp_path):
+def test_real_window_tessellation_matches_generator_toy_inputs(tmp_path):
     """The orientation file indexed by the geometry reproduces the orientations stored in small.tess."""
     tessellation = read_tessellation(REPO / "src/lamella/data/small.tess")
     generators = read_generators(REPO / "src/lamella/tessellation")
@@ -194,8 +187,8 @@ def test_real_window_tessellation_matches_generator_inputs(tmp_path):
         np.testing.assert_allclose(orientation_file[geometry.cell_index[index]], section.orientations, atol=1e-9)
 
 
-def test_sample_maps_feed_the_kappa_estimator(inputs, tmp_path):
+def test_sample_maps_feed_the_kappa_estimator(toy_inputs, tmp_path):
     """End to end on the toy geometry: maps -> tilt -> estimate runs and returns a finite value."""
-    generate_dataset(_config(inputs, n_samples=1), tmp_path / "ds", progress=False)
+    generate_dataset(_config(toy_inputs, n_samples=1), tmp_path / "ds", progress=False)
     maps = DatasetStore(tmp_path / "ds").read_sample(0).euler_maps()
     assert 0.0 <= estimate_kappa(tilt(maps)) <= 1000.0

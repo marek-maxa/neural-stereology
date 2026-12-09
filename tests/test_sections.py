@@ -4,7 +4,7 @@ from pathlib import Path
 import matplotlib.image as mpimg
 import numpy as np
 import pytest
-from tess_helpers import l_and_box_text, prism_text
+from tess_helpers import L_FOOTPRINT, L_ORIENTATION, prism_text
 
 from neural_stereology.sections.generator import (
     SectionGeometryError,
@@ -20,9 +20,7 @@ from neural_stereology.sections.tessellation import (
     read_tessellation,
 )
 
-REAL_TESSELLATION = (
-    Path(__file__).resolve().parents[1] / "src" / "lamella" / "data" / "2scale.tess"
-)
+REAL_TESSELLATION = Path(__file__).resolve().parents[1] / "src" / "lamella" / "data" / "2scale.tess"
 
 
 @pytest.fixture
@@ -36,16 +34,7 @@ def cube_tessellation(tmp_path):
 def l_prism_tessellation(tmp_path):
     """Non-convex cell: unit square footprint with the (0.5,1)x(0.5,1) corner removed."""
     path = tmp_path / "l_prism.tess"
-    footprint = [(0, 0), (1, 0), (1, 0.5), (0.5, 0.5), (0.5, 1), (0, 1)]
-    path.write_text(prism_text(footprint, (0.4, 0.5, 0.6)))
-    return path
-
-
-@pytest.fixture
-def l_and_box_tessellation(tmp_path):
-    """Two cells tiling the unit cube: the L prism plus the box filling its notch."""
-    path = tmp_path / "l_and_box.tess"
-    path.write_text(l_and_box_text())
+    path.write_text(prism_text(L_FOOTPRINT, L_ORIENTATION))
     return path
 
 
@@ -94,8 +83,8 @@ def test_plane_through_vertices_is_shifted_and_still_valid(l_prism_tessellation)
     assert _polygon_area(polygon.points) == pytest.approx(0.5, abs=1e-8)
 
 
-def test_compute_section_rasterizes_with_top_left_origin(l_and_box_tessellation):
-    tessellation = read_tessellation(l_and_box_tessellation)
+def test_compute_section_rasterizes_with_top_left_origin(l_and_box_tess):
+    tessellation = read_tessellation(l_and_box_tess)
 
     section = compute_section(tessellation, axis="z", position=0.5, resolution=8)
 
@@ -115,9 +104,7 @@ def test_compute_section_rejects_incomplete_tiling(l_prism_tessellation):
 
 
 def test_generate_section_writes_training_arrays(cube_tessellation, tmp_path):
-    result = generate_section(
-        cube_tessellation, tmp_path / "sections", axis="z", position=0.5, resolution=16
-    )
+    result = generate_section(cube_tessellation, tmp_path / "sections", axis="z", position=0.5, resolution=16)
 
     image = mpimg.imread(result.image_path)
     with np.load(result.data_path) as data:
@@ -137,9 +124,7 @@ def test_generate_section_writes_training_arrays(cube_tessellation, tmp_path):
 @pytest.mark.parametrize("position", [0.0, 1.0, -0.1, 1.1])
 def test_generate_section_rejects_boundary_positions(cube_tessellation, tmp_path, position):
     with pytest.raises(ValueError, match="strictly inside"):
-        generate_section(
-            cube_tessellation, tmp_path, axis="z", position=position, resolution=16
-        )
+        generate_section(cube_tessellation, tmp_path, axis="z", position=position, resolution=16)
 
 
 @pytest.mark.skipif(not REAL_TESSELLATION.is_file(), reason="generated 2scale.tess missing")

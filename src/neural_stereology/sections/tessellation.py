@@ -7,10 +7,9 @@ every face contributes the chords where the plane crosses its boundary, and the
 chords are chained through the shared cell edges into closed loops.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 
@@ -50,7 +49,7 @@ class Plane:
     basis_v: np.ndarray
 
     @classmethod
-    def axis_aligned(cls, axis: str, coordinate: float) -> Plane:
+    def axis_aligned(cls, axis: str, coordinate: float) -> Self:
         """Plane normal to ``axis``; the remaining axes, in order, span the section."""
         if axis not in {"x", "y", "z"}:
             raise ValueError("axis must be one of: x, y, z")
@@ -70,7 +69,7 @@ class Plane:
         points = np.atleast_2d(points)
         return np.column_stack((points @ self.basis_u, points @ self.basis_v))
 
-    def shifted(self, delta: float) -> Plane:
+    def shifted(self, delta: float) -> "Plane":
         return Plane(self.normal, self.offset + delta, self.basis_u, self.basis_v)
 
 
@@ -88,9 +87,7 @@ class SectionPolygon:
 
 
 def _find_line(lines: list[str], marker: str) -> int | None:
-    return next(
-        (index for index, line in enumerate(lines) if line.strip() == marker), None
-    )
+    return next((index for index, line in enumerate(lines) if line.strip() == marker), None)
 
 
 def _next_nonempty(lines: list[str], index: int) -> int:
@@ -128,19 +125,13 @@ def _read_counted_record(
 
 def _read_cell_data(
     lines: list[str], cell_count: int
-) -> tuple[
-    str | None, str | None, dict[int, int], dict[int, np.ndarray], dict[int, np.ndarray]
-]:
+) -> tuple[str | None, str | None, dict[int, int], dict[int, np.ndarray], dict[int, np.ndarray]]:
     cell_start = _find_line(lines, "**cell")
     if cell_start is None:
         raise ValueError("Neper tessellation has no **cell section.")
 
     next_section = next(
-        (
-            index
-            for index in range(cell_start + 1, len(lines))
-            if lines[index].strip().startswith("**")
-        ),
+        (index for index in range(cell_start + 1, len(lines)) if lines[index].strip().startswith("**")),
         len(lines),
     )
     section = lines[cell_start:next_section]
@@ -160,9 +151,7 @@ def _read_cell_data(
             values.extend(int(value) for value in section[cursor].split())
             cursor += 1
         if len(values) != cell_count:
-            raise ValueError(
-                "Invalid number of cell identifiers in Neper tessellation."
-            )
+            raise ValueError("Invalid number of cell identifiers in Neper tessellation.")
         local_to_actual = dict(enumerate(values, start=1))
 
     descriptor = None
@@ -177,9 +166,7 @@ def _read_cell_data(
             values = [float(value) for value in section[cursor].split()]
             if len(values) < 3:
                 raise ValueError(f"Invalid orientation for cell {local_id}.")
-            orientations[local_to_actual[local_id]] = np.asarray(
-                values[:3], dtype=float
-            )
+            orientations[local_to_actual[local_id]] = np.asarray(values[:3], dtype=float)
             cursor += 1
 
     seeds: dict[int, np.ndarray] = {}
@@ -208,9 +195,7 @@ def _read_faces(lines: list[str]) -> dict[int, tuple[int, ...]]:
     faces: dict[int, tuple[int, ...]] = {}
 
     for _ in range(face_count):
-        face_id, vertex_ids, cursor = _read_counted_record(
-            lines, cursor, has_identifier=True
-        )
+        face_id, vertex_ids, cursor = _read_counted_record(lines, cursor, has_identifier=True)
         _, _, cursor = _read_counted_record(lines, cursor, has_identifier=False)
         cursor = _next_nonempty(lines, cursor) + 1  # plane equation
         cursor = _next_nonempty(lines, cursor) + 1  # face state and representative point
@@ -230,9 +215,7 @@ def _read_polyhedra(lines: list[str]) -> dict[int, tuple[int, ...]]:
     cursor += 1
     polyhedra: dict[int, tuple[int, ...]] = {}
     for _ in range(polyhedron_count):
-        polyhedron_id, face_ids, cursor = _read_counted_record(
-            lines, cursor, has_identifier=True
-        )
+        polyhedron_id, face_ids, cursor = _read_counted_record(lines, cursor, has_identifier=True)
         assert polyhedron_id is not None
         polyhedra[polyhedron_id] = face_ids
     return polyhedra
@@ -245,11 +228,7 @@ def _read_parent_ids(lines: list[str], cell_count: int) -> dict[int, int]:
         return parents
 
     cell_id_index = next(
-        (
-            index
-            for index in range(scale_index + 1, len(lines))
-            if lines[index].strip() == "*cellid"
-        ),
+        (index for index in range(scale_index + 1, len(lines)) if lines[index].strip() == "*cellid"),
         None,
     )
     if cell_id_index is None:
@@ -315,18 +294,14 @@ def read_tessellation(path: str | Path) -> Tessellation:
 # ------------------------------------------------------------------- plane helpers
 
 
-def plane_coordinate(
-    tessellation: Tessellation, axis: str, relative_position: float
-) -> float:
+def plane_coordinate(tessellation: Tessellation, axis: str, relative_position: float) -> float:
     """Convert a position in ``(0, 1)`` to the tessellation's physical coordinate."""
     axis_index = "xyz".index(axis)
     lower, upper = tessellation.bounds[:, axis_index]
     return float(lower + relative_position * (upper - lower))
 
 
-def projected_bounds(
-    tessellation: Tessellation, axis: str
-) -> tuple[float, float, float, float]:
+def projected_bounds(tessellation: Tessellation, axis: str) -> tuple[float, float, float, float]:
     """Return ``(umin, umax, vmin, vmax)`` of the domain for an axis-aligned section."""
     plane = Plane.axis_aligned(axis, 0.0)
     corners = plane.project(tessellation.bounds)
@@ -338,9 +313,7 @@ def projected_bounds(
     )
 
 
-def avoid_vertices(
-    tessellation: Tessellation, plane: Plane, tolerance: float
-) -> tuple[Plane, bool]:
+def avoid_vertices(tessellation: Tessellation, plane: Plane, tolerance: float) -> tuple[Plane, bool]:
     """Shift ``plane`` by a negligible amount if it passes through a vertex.
 
     Vertices exactly in the plane would need special-cased topology (the plane
@@ -419,10 +392,7 @@ def _chain_chords(
         by_edge.setdefault(edge_b, []).append(index)
     bad_edges = [edge for edge, users in by_edge.items() if len(users) != 2]
     if bad_edges:
-        raise ValueError(
-            f"Cell {cell_id}: section chords do not close "
-            f"({len(bad_edges)} edge(s) used by != 2 faces)."
-        )
+        raise ValueError(f"Cell {cell_id}: section chords do not close ({len(bad_edges)} edge(s) used by != 2 faces).")
 
     unused = set(range(len(chords)))
     loops: list[list[np.ndarray]] = []
@@ -467,14 +437,9 @@ def intersect_polyhedra(
     if tessellation.dimension != 3 or not tessellation.polyhedra:
         raise ValueError("Sectioning requires a 3D tessellation with polyhedra.")
 
-    distances = {
-        vertex_id: float(plane.signed_distance(point))
-        for vertex_id, point in tessellation.vertices.items()
-    }
+    distances = {vertex_id: float(plane.signed_distance(point)) for vertex_id, point in tessellation.vertices.items()}
     if min(abs(distance) for distance in distances.values()) <= tolerance:
-        raise ValueError(
-            "The section plane passes through a vertex; use avoid_vertices() first."
-        )
+        raise ValueError("The section plane passes through a vertex; use avoid_vertices() first.")
 
     polygons: list[SectionPolygon] = []
     for local_cell_id, signed_face_ids in tessellation.polyhedra.items():
@@ -501,9 +466,7 @@ def intersect_polyhedra(
             polygons.append(
                 SectionPolygon(
                     cell_id=actual_cell_id,
-                    parent_cell_id=tessellation.parent_cell_ids.get(
-                        actual_cell_id, actual_cell_id
-                    ),
+                    parent_cell_id=tessellation.parent_cell_ids.get(actual_cell_id, actual_cell_id),
                     orientation=tessellation.orientations.get(actual_cell_id),
                     points=points,
                 )

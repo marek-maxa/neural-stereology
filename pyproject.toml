@@ -1,7 +1,7 @@
 [project]
 name = "neural-stereology"
 version = "0.1.0"
-description = "Research codebase for stereology-related structure generation and future learning workflows."
+description = "Neural-network-based stereology: 3D microstructure model parameters from 2D EBSD sections."
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -16,12 +16,14 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "ipympl>=0.9.0",
-    "jupyterlab>=4.0.0",
     "nbstripout>=0.8.0",
     "pre-commit>=4.0.0",
     "pytest>=8.0.0",
     "ruff>=0.9.0",
+]
+notebook = [
+    "ipympl>=0.9.0",
+    "jupyterlab>=4.0.0",
 ]
 nn = [
     "tensorboard>=2.22.0",
@@ -37,3 +39,16 @@ packages = ["src/neural_stereology"]
 
 [tool.uv]
 package = true
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.ruff.lint.per-file-ignores]
+# Inherited generator, kept close to the original: only critical errors are checked.
+"src/lamella/**" = ["E4", "E7", "F401", "F811", "F841", "I"]
+
+[tool.ruff.format]
+exclude = ["src/lamella/**"]

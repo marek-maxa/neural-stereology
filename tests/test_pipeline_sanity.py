@@ -23,9 +23,7 @@ def test_main_connects_simulation_output_to_save_and_assessment(monkeypatch):
     monkeypatch.setattr(
         application,
         "save_results",
-        lambda result_cells, active_logger: events.append(
-            ("save", result_cells, active_logger)
-        ),
+        lambda result_cells, active_logger: events.append(("save", result_cells, active_logger)),
     )
     monkeypatch.setattr(
         application,
@@ -62,8 +60,7 @@ def test_neper_preparation_runs_all_pipeline_stages(monkeypatch):
         tools,
         "process_feret_data",
         lambda left, right, source_cells: (
-            events.append("process")
-            or (selected_cells, [[0.0, 0.0, 0.0]], [1.0], left, right)
+            events.append("process") or (selected_cells, [[0.0, 0.0, 0.0]], [1.0], left, right)
         ),
     )
     monkeypatch.setattr(

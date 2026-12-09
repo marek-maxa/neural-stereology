@@ -1,7 +1,5 @@
 """Measurement grids shared by real scans and virtual scans of synthetic sections."""
 
-from __future__ import annotations
-
 import numpy as np
 from scipy.spatial import cKDTree
 
@@ -38,7 +36,5 @@ def nearest_square_grid(x: np.ndarray, y: np.ndarray, step: float) -> np.ndarray
         np.arange(x.min(), x.max() + step / 2, step),
         np.arange(y.min(), y.max() + step / 2, step),
     )
-    _, nearest = cKDTree(np.column_stack((x, y))).query(
-        np.column_stack((grid_x.ravel(), grid_y.ravel()))
-    )
+    _, nearest = cKDTree(np.column_stack((x, y))).query(np.column_stack((grid_x.ravel(), grid_y.ravel())))
     return nearest.reshape(grid_x.shape)

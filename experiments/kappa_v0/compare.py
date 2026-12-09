@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Compare network predictions of kappa with the maximum likelihood baselines on the test split.
 
 Inputs: the table written by ``mle_baseline.py`` and ``predictions_test.csv`` of one or more
@@ -22,11 +20,15 @@ from neural_stereology.inputs import cramer_rao_std
 
 
 def load_estimates(baseline: Path, runs: list[Path]) -> tuple[pd.DataFrame, list[str]]:
-    table = pd.read_csv(baseline).rename(columns={"kappa_per_grain": "MLE per-grain", "kappa_per_pixel": "MLE per-pixel"})
+    table = pd.read_csv(baseline).rename(
+        columns={"kappa_per_grain": "MLE per-grain", "kappa_per_pixel": "MLE per-pixel"}
+    )
     methods = ["MLE per-grain", "MLE per-pixel"]
     for run in runs:
         predictions = pd.read_csv(run / "predictions_test.csv")[["index", "section", "kappa_predicted"]]
-        table = table.merge(predictions.rename(columns={"kappa_predicted": run.name}), on=["index", "section"], validate="1:1")
+        table = table.merge(
+            predictions.rename(columns={"kappa_predicted": run.name}), on=["index", "section"], validate="1:1"
+        )
         methods.append(run.name)
     return table, methods
 
@@ -80,7 +82,9 @@ def main() -> int:
     overall = pd.DataFrame(
         {
             "RMSE one section": [np.sqrt(((table[m] - table["kappa"]) ** 2).mean()) for m in methods],
-            "RMSE structure mean": [np.sqrt(((per_structure[m] - per_structure["kappa"]) ** 2).mean()) for m in methods],
+            "RMSE structure mean": [
+                np.sqrt(((per_structure[m] - per_structure["kappa"]) ** 2).mean()) for m in methods
+            ],
         },
         index=methods,
     )

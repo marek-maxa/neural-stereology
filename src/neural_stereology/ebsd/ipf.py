@@ -6,8 +6,6 @@ standard stereographic triangle of the cubic Laue group m-3m, using the TSL colo
 key ([001] red, [101] green, [111] blue) as implemented in orix.
 """
 
-from __future__ import annotations
-
 import numpy as np
 from orix.plot import IPFColorKeyTSL
 from orix.quaternion import Orientation, symmetry

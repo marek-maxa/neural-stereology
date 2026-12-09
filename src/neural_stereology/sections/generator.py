@@ -1,7 +1,5 @@
 """Virtual sections: in-memory computation and training-oriented file output."""
 
-from __future__ import annotations
-
 import colorsys
 import json
 from dataclasses import dataclass
@@ -97,21 +95,15 @@ def _rasterize(
         grid_u, grid_v = np.meshgrid(u_coordinates, v_coordinates)
         sample_points = np.column_stack((grid_u.ravel(), grid_v.ravel()))
         inside = (
-            MatplotlibPath(polygon.points)
-            .contains_points(sample_points, radius=1e-12)
-            .reshape(len(rows), len(columns))
+            MatplotlibPath(polygon.points).contains_points(sample_points, radius=1e-12).reshape(len(rows), len(columns))
         )
         cell_ids[row_start:row_end, column_start:column_end][inside] = polygon.cell_id
-        parent_ids[row_start:row_end, column_start:column_end][inside] = (
-            polygon.parent_cell_id
-        )
+        parent_ids[row_start:row_end, column_start:column_end][inside] = polygon.parent_cell_id
 
     return cell_ids, parent_ids
 
 
-def label_points(
-    polygons: list[SectionPolygon], points: np.ndarray
-) -> tuple[np.ndarray, np.ndarray]:
+def label_points(polygons: list[SectionPolygon], points: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Cell and parent-cell id of the polygon containing each ``(u, v)`` point.
 
     Points outside every polygon get id 0.  Used for measurement grids that are
@@ -122,14 +114,10 @@ def label_points(
     parent_ids = np.zeros_like(cell_ids)
     for polygon in polygons:
         low, high = polygon.points.min(axis=0), polygon.points.max(axis=0)
-        candidates = np.flatnonzero(
-            np.all((points >= low) & (points <= high), axis=1)
-        )
+        candidates = np.flatnonzero(np.all((points >= low) & (points <= high), axis=1))
         if candidates.size == 0:
             continue
-        inside = MatplotlibPath(polygon.points).contains_points(
-            points[candidates], radius=1e-12
-        )
+        inside = MatplotlibPath(polygon.points).contains_points(points[candidates], radius=1e-12)
         cell_ids[candidates[inside]] = polygon.cell_id
         parent_ids[candidates[inside]] = polygon.parent_cell_id
     return cell_ids, parent_ids
@@ -156,25 +144,16 @@ def _validate_coverage(
     actual_area = sum(_polygon_area(polygon.points) for polygon in polygons)
     if not np.isclose(actual_area, expected_area, rtol=1e-7, atol=1e-10):
         raise SectionGeometryError(
-            f"Section polygons cover {100.0 * actual_area / expected_area:.4f}% "
-            "of the window area."
+            f"Section polygons cover {100.0 * actual_area / expected_area:.4f}% of the window area."
         )
     unassigned = int(np.count_nonzero(cell_ids == 0))
     if unassigned:
-        raise SectionGeometryError(
-            f"Section raster has {unassigned} unassigned pixels."
-        )
+        raise SectionGeometryError(f"Section raster has {unassigned} unassigned pixels.")
 
 
-def _orientation_map(
-    cell_ids: np.ndarray, polygons: list[SectionPolygon]
-) -> np.ndarray:
+def _orientation_map(cell_ids: np.ndarray, polygons: list[SectionPolygon]) -> np.ndarray:
     result = np.full((*cell_ids.shape, 3), np.nan, dtype=np.float32)
-    orientations = {
-        polygon.cell_id: polygon.orientation
-        for polygon in polygons
-        if polygon.orientation is not None
-    }
+    orientations = {polygon.cell_id: polygon.orientation for polygon in polygons if polygon.orientation is not None}
     for cell_id, orientation in orientations.items():
         result[cell_ids == cell_id] = orientation
     return result
@@ -238,9 +217,7 @@ def _identifier_color(identifier: int) -> np.ndarray:
 def debug_image(identifier_map: np.ndarray) -> np.ndarray:
     """Deterministic per-identifier colors with black boundaries (not IPF colors)."""
     maximum = int(identifier_map.max(initial=0))
-    palette = np.vstack(
-        [_identifier_color(identifier) for identifier in range(maximum + 1)]
-    )
+    palette = np.vstack([_identifier_color(identifier) for identifier in range(maximum + 1)])
     image = palette[identifier_map]
 
     boundary = np.zeros(identifier_map.shape, dtype=bool)
@@ -258,9 +235,7 @@ def _position_token(value: float) -> str:
     return f"{value:.6f}".rstrip("0").rstrip(".").replace(".", "p")
 
 
-def section_metadata(
-    section: Section, tessellation: Tessellation, source: Path | None
-) -> dict:
+def section_metadata(section: Section, tessellation: Tessellation, source: Path | None) -> dict:
     return {
         "format_version": FORMAT_VERSION,
         "source_tessellation": str(source.resolve()) if source else None,
@@ -282,11 +257,7 @@ def section_metadata(
             {
                 "cell_id": polygon.cell_id,
                 "parent_cell_id": polygon.parent_cell_id,
-                "orientation": (
-                    polygon.orientation.tolist()
-                    if polygon.orientation is not None
-                    else None
-                ),
+                "orientation": (polygon.orientation.tolist() if polygon.orientation is not None else None),
                 "vertices": polygon.points.tolist(),
             }
             for polygon in section.polygons
@@ -308,17 +279,12 @@ def write_section(
         raise ValueError("color_by must be one of: cell-id, parent-id")
     output_dir = Path(output_directory)
     output_dir.mkdir(parents=True, exist_ok=True)
-    stem = stem or (
-        f"section-{section.axis}-{_position_token(section.position_relative)}"
-        f"-r{section.resolution}"
-    )
+    stem = stem or (f"section-{section.axis}-{_position_token(section.position_relative)}-r{section.resolution}")
     image_path = output_dir / f"{stem}.png"
     data_path = output_dir / f"{stem}.npz"
     metadata_path = output_dir / f"{stem}.json"
 
-    identifier_map = (
-        section.cell_ids if color_by == "cell-id" else section.parent_cell_ids
-    )
+    identifier_map = section.cell_ids if color_by == "cell-id" else section.parent_cell_ids
     mpimg.imsave(image_path, debug_image(identifier_map))
     np.savez_compressed(
         data_path,
@@ -331,9 +297,7 @@ def write_section(
         "color_by": color_by,
         "meaning": "deterministic debug colors; not an EBSD/IPF color map",
     }
-    metadata_path.write_text(
-        json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
-    )
+    metadata_path.write_text(json.dumps(metadata, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return GeneratedSection(image_path, data_path, metadata_path, section.polygon_count)
 
 
@@ -352,9 +316,7 @@ def generate_section(
     if not source.is_file():
         raise FileNotFoundError(f"Tessellation file not found: {source}")
     tessellation = read_tessellation(source)
-    section = compute_section(
-        tessellation, axis=axis, position=position, resolution=resolution
-    )
+    section = compute_section(tessellation, axis=axis, position=position, resolution=resolution)
     return write_section(
         section,
         tessellation,

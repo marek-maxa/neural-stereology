@@ -15,8 +15,6 @@ from the specification, since Neper places the lamellae at the given widths
 from one end of the cell.
 """
 
-from __future__ import annotations
-
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
@@ -88,9 +86,7 @@ def read_lamella_specification(data_dir: str | Path) -> dict[int, np.ndarray]:
     return specification
 
 
-def compare_with_specification(
-    tessellation: Tessellation, specification: dict[int, np.ndarray]
-) -> LamellaCheck:
+def compare_with_specification(tessellation: Tessellation, specification: dict[int, np.ndarray]) -> LamellaCheck:
     """Compare the subcells of ``tessellation`` with the specified segments."""
     # Neper numbers the subcells of a parent consecutively, in the order of the
     # lamellae along the lamella normal, so sorting by id restores that order.
@@ -123,10 +119,6 @@ def compare_with_specification(
     )
 
 
-def check_lamellar_tessellation(
-    tess_path: str | Path, data_dir: str | Path
-) -> LamellaCheck:
+def check_lamellar_tessellation(tess_path: str | Path, data_dir: str | Path) -> LamellaCheck:
     """Check ``2scale.tess`` against ``lam_wid`` and ``cell<i>`` in ``data_dir``."""
-    return compare_with_specification(
-        read_tessellation(tess_path), read_lamella_specification(data_dir)
-    )
+    return compare_with_specification(read_tessellation(tess_path), read_lamella_specification(data_dir))

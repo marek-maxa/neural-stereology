@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 """Reference estimates of kappa from single sections: maximum likelihood from the tilt.
 
 Two variants per section, both from the true orientations (no network involved):

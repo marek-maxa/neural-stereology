@@ -1,7 +1,5 @@
 """Convolutional network regressing one model parameter from a section image."""
 
-from __future__ import annotations
-
 import torch
 from torch import nn
 

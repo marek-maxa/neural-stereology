@@ -15,8 +15,6 @@ correlated (NPAR averaging) and partly smooth lattice curvature, which this
 model does not capture.
 """
 
-from __future__ import annotations
-
 import numpy as np
 from orix.quaternion import Orientation
 
@@ -26,9 +24,7 @@ from .ang import EbsdMap
 from .grid import hex_grid, nearest_square_grid
 
 
-def _random_rotation_matrices(
-    count: int, sigma_rad: float, rng: np.random.Generator
-) -> np.ndarray:
+def _random_rotation_matrices(count: int, sigma_rad: float, rng: np.random.Generator) -> np.ndarray:
     """Rotation matrices exp([omega]_x) for omega ~ N(0, sigma^2 I) (Rodrigues formula)."""
     omega = rng.normal(scale=sigma_rad, size=(count, 3))
     angle = np.linalg.norm(omega, axis=1)
@@ -43,9 +39,7 @@ def _random_rotation_matrices(
     return np.eye(3) + sine * skew + (1.0 - cosine) * (skew @ skew)
 
 
-def perturb_orientations(
-    euler: np.ndarray, sigma_deg: float, rng: np.random.Generator
-) -> np.ndarray:
+def perturb_orientations(euler: np.ndarray, sigma_deg: float, rng: np.random.Generator) -> np.ndarray:
     """Apply independent isotropic orientation noise to Euler angles ``(N, 3)``."""
     euler = np.asarray(euler, dtype=float)
     if sigma_deg <= 0:
@@ -83,9 +77,7 @@ def virtual_scan(
     cell_ids, parent_ids = label_points(section.polygons, uv)
 
     orientation_by_cell = {
-        polygon.cell_id: polygon.orientation
-        for polygon in section.polygons
-        if polygon.orientation is not None
+        polygon.cell_id: polygon.orientation for polygon in section.polygons if polygon.orientation is not None
     }
     euler = np.full((len(points), 3), np.nan)
     for cell_id, orientation in orientation_by_cell.items():

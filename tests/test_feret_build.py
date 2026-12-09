@@ -16,12 +16,8 @@ VORO_PREFIX = Path(os.environ.get("VORO_PREFIX", "/usr/local"))
 OUTPUTS = {"Feret": ("feret", "volume_function"), "Feret_tiny": ("feret_small",)}
 
 have_toolchain = shutil.which("make") and shutil.which(os.environ.get("CXX", "g++"))
-have_voro = any(
-    (VORO_PREFIX / "include" / sub / "voro++.hh").is_file() for sub in ("", "voro++")
-)
-pytestmark = pytest.mark.skipif(
-    not (have_toolchain and have_voro), reason="C++ toolchain or voro++ not available"
-)
+have_voro = any((VORO_PREFIX / "include" / sub / "voro++.hh").is_file() for sub in ("", "voro++"))
+pytestmark = pytest.mark.skipif(not (have_toolchain and have_voro), reason="C++ toolchain or voro++ not available")
 
 
 def _write_inputs(directory: Path) -> None:

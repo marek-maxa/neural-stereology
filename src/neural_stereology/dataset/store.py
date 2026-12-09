@@ -20,12 +20,11 @@ same whether its section geometry is shared (fixed tessellation, only orientatio
 vary) or its own (every sample a new 3D structure).
 """
 
-from __future__ import annotations
-
 import json
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Self
 
 import numpy as np
 import pandas as pd
@@ -58,12 +57,10 @@ class SectionGeometry:
         return len(self.cell_index)
 
     def save(self, path: Path) -> None:
-        np.savez_compressed(
-            path, cell_index=self.cell_index, axes=np.array(self.axes), positions=self.positions
-        )
+        np.savez_compressed(path, cell_index=self.cell_index, axes=np.array(self.axes), positions=self.positions)
 
     @classmethod
-    def load(cls, path: Path) -> SectionGeometry:
+    def load(cls, path: Path) -> Self:
         with np.load(path) as data:
             return cls(data["cell_index"], tuple(str(axis) for axis in data["axes"]), data["positions"])
 
@@ -142,7 +139,9 @@ class DatasetStore:
         samples = self.root / "samples"
         if not samples.is_dir():
             return []
-        return sorted(int(path.name) for path in samples.iterdir() if path.name.isdigit() and self.has_sample(int(path.name)))
+        return sorted(
+            int(path.name) for path in samples.iterdir() if path.name.isdigit() and self.has_sample(int(path.name))
+        )
 
     def write_sample(
         self,

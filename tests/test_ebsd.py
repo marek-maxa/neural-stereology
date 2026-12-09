@@ -7,6 +7,7 @@ from neural_stereology.ebsd import ipf_rgb, read_ang
 # orix interpolates the TSL color key on a grid; pure corner colors come out within ~0.01.
 COLOR_TOLERANCE = 0.02
 
+
 def _euler_aligning(crystal_direction, sample_direction=(0.0, 1.0, 0.0)):
     """Bunge Euler angles of an orientation g with g @ sample_direction ∥ crystal_direction."""
     crystal = np.asarray(crystal_direction, float)
@@ -108,9 +109,7 @@ def test_read_ang_resamples_hex_grid_by_nearest_point(tmp_path):
 
 def test_read_ang_without_column_headers_uses_tsl_defaults(tmp_path):
     path = tmp_path / "plain.ang"
-    path.write_text(
-        "\n".join(line for line in HEX_ANG.splitlines() if "COLUMN_HEADERS" not in line) + "\n"
-    )
+    path.write_text("\n".join(line for line in HEX_ANG.splitlines() if "COLUMN_HEADERS" not in line) + "\n")
 
     ebsd_map = read_ang(path)
 

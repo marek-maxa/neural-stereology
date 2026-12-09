@@ -3,6 +3,10 @@
 L_FOOTPRINT = [(0, 0), (1, 0), (1, 0.5), (0.5, 0.5), (0.5, 1), (0, 1)]
 L_ORIENTATION = (0.4, 0.5, 0.6)
 BOX_ORIENTATION = (0.7, 0.8, 0.9)
+# Generators (seeds) of the two cells of ``l_and_box_text``; the generator file of the toy
+# dataset lists them among others, in another order, as the lamella generator would.
+L_SEED, BOX_SEED = (0.25, 0.25, 0.5, 0.1), (0.75, 0.75, 0.5, 0.2)
+GENERATOR_ROWS = [(1.5, 1.5, 1.5, 0.3), BOX_SEED, (-0.4, 0.2, 0.1, 0.0), L_SEED]
 
 
 def tess_text(cell_count, vertices, faces, polyhedra, orientations=None, seeds=None):
@@ -16,9 +20,7 @@ def tess_text(cell_count, vertices, faces, polyhedra, orientations=None, seeds=N
         lines += ["  *ori", "   euler-bunge:passive"]
         lines += [f"   {a} {b} {c}" for a, b, c in orientations]
     lines += [" **vertex", f"  {len(vertices)}"]
-    lines += [
-        f"   {index} {x} {y} {z} 0" for index, (x, y, z) in enumerate(vertices, 1)
-    ]
+    lines += [f"   {index} {x} {y} {z} 0" for index, (x, y, z) in enumerate(vertices, 1)]
     lines += [" **face", f"  {len(faces)}"]
     for index, vertex_ids in enumerate(faces, 1):
         ids = " ".join(map(str, vertex_ids))
@@ -59,3 +61,12 @@ def l_and_box_text(seeds=None):
     faces += [(3, 13, 5, 4), (9, 14, 11, 10), (3, 13, 14, 9), (13, 5, 11, 14)]  # 9..12
     polyhedra = [tuple(range(1, 9)), (9, 10, 11, 12, 5, 6)]
     return tess_text(2, vertices, faces, polyhedra, [L_ORIENTATION, BOX_ORIENTATION], seeds)
+
+
+def write_toy_inputs(directory):
+    """Write the toy dataset inputs (geometry ``.tess`` with seeds, generator file); return both paths."""
+    tess = directory / "small.tess"
+    tess.write_text(l_and_box_text(seeds=[L_SEED, BOX_SEED]))
+    generators = directory / "tessellation"
+    generators.write_text("".join(f"{i} {x} {y} {z} {r}\n" for i, (x, y, z, r) in enumerate(GENERATOR_ROWS, 1)))
+    return tess, generators

@@ -1,0 +1,15 @@
+{
+  "name": "kappa_v0_pixelwise32",
+  "dataset": "data/datasets/kappa_v0",
+  "parameter": "kappa",
+  "target_scale": 40.0,
+  "channels": "ipf_loading",
+  "downsample": 8,
+  "model": {"widths": [32, 32, 32], "kernel_size": 1, "pooling": false},
+  "batch_size": 64,
+  "learning_rate": 0.001,
+  "max_epochs": 5,
+  "patience": 5,
+  "seed": 0,
+  "num_workers": 2
+}

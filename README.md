@@ -233,6 +233,18 @@ sample = DatasetStore("data/datasets/kappa_v0").read_sample(0)
 sample.parameters["kappa"], sample.split, sample.euler_maps()  # (sections, H, W, 3) Euler angles
 ```
 
+## Training
+
+Networks are trained from a JSON config; a run writes its config, code state, history, best
+weights and predictions to `outputs/runs/<name>/`. PyTorch is in the optional `nn` group:
+
+```bash
+uv sync --group dev --group nn
+uv run --group nn python scripts/train.py --config configs/train_kappa_v0_cnn64.json
+```
+
+Reference estimators and comparisons live in `experiments/` (not part of the pipeline).
+
 ## Notes
 
 - the repository is at an early stage

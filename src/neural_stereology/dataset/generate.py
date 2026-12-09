@@ -17,7 +17,6 @@ import hashlib
 import json
 import logging
 import shutil
-import subprocess
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from importlib.metadata import version
@@ -29,7 +28,7 @@ from tqdm import tqdm
 
 from ..inputs import sample_orientations
 from ..sections import Tessellation, compute_section, read_tessellation
-from ..utils import StageTimer
+from ..utils import StageTimer, git_state
 from .store import SPLITS, DatasetStore, SectionGeometry
 
 logger = logging.getLogger(__name__)
@@ -223,24 +222,13 @@ def _check_compatible(store: DatasetStore, config: DatasetConfig) -> None:
 def _provenance(config: DatasetConfig) -> dict:
     return {
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "git_commit": _git("rev-parse", "HEAD"),
-        "git_dirty": bool(_git("status", "--porcelain")),
+        **git_state(),
         "versions": {name: version(name) for name in ("neural-stereology", "numpy", "orix")},
         "sha256": {
             "tessellation": _sha256(config.tessellation),
             "geometry_tess": _sha256(config.geometry_tess),
         },
     }
-
-
-def _git(*arguments: str) -> str | None:
-    try:
-        result = subprocess.run(
-            ["git", *arguments], cwd=Path(__file__).parent, capture_output=True, text=True, check=True
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return result.stdout.strip()
 
 
 def _sha256(path: str | Path) -> str:
